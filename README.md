@@ -152,7 +152,6 @@ Prior versions of Jackett are no longer supported.
  * TheRARBG
  * Tokyo Tosho
  * Torrent Downloads
- * Torrent[CORE]
  * torrent.by
  * torrent-pirat
  * Torrent9
@@ -601,6 +600,7 @@ Prior versions of Jackett are no longer supported.
  * Spirit of Revolution [![(invite needed)][inviteneeded]](#)
  * SportsCora
  * SportsCult
+ * SportsHD
  * SpringSunday (SSD) [![(invite needed)][inviteneeded]](#)
  * Stellarwinds
  * Superbits (SBS)
@@ -617,7 +617,6 @@ Prior versions of Jackett are no longer supported.
  * The Falling Angels (TFA)
  * The Geeks
  * The Kitchen (TK)
- * The New Heaven [![(invite needed)][inviteneeded]](#)
  * The New Retro
  * The Occult (TO)
  * The Old School (TOS)
