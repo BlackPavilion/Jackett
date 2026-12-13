@@ -249,10 +249,33 @@ jobs:
             echo "::warning::No se pudo publicar el merge en $BRANCH; se compila el árbol mergeado igualmente."
           fi
 
+      - name: Detect target framework
+        id: tfm
+        run: |
+          set -euo pipefail
+          # Upstream sube de .NET cada cierto tiempo (net9.0 -> net10.0 -> ...).
+          # En vez de fijar el TFM y el SDK a mano (rompían el build al subir
+          # upstream), se leen del csproj ya mergeado y se instala el SDK que
+          # corresponde. El valor se usa también para localizar el DLL.
+          TFM=$(grep -oE '<TargetFrameworks?>[^<]+</TargetFrameworks?>' \
+                  src/Jackett.Common/Jackett.Common.csproj \
+                | sed -E 's:.*>([^<]+)<.*:\1:' \
+                | tr ';' '\n' \
+                | grep -E '^net[0-9]+\.[0-9]+$' \
+                | head -n 1)
+          if [ -z "$TFM" ]; then
+            echo "::error::No se pudo detectar el TFM de Jackett.Common.csproj"
+            exit 1
+          fi
+          SDK="${TFM#net}.x"
+          echo ">> Target framework: $TFM (SDK $SDK)"
+          echo "tfm=$TFM" >> "$GITHUB_OUTPUT"
+          echo "sdk=$SDK" >> "$GITHUB_OUTPUT"
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: ${{ steps.tfm.outputs.sdk }}
 
       - name: Get base image Jackett.Common version
         id: basever
@@ -278,12 +301,12 @@ jobs:
           set -euo pipefail
           # /p:Version=... es OBLIGATORIO: sin él el DLL sale con 0.0.0.0
           # (src/Directory.Build.props) y CoreCLR no lo carga (bootloop).
-          dotnet build src/Jackett.Common/Jackett.Common.csproj -c Release -f net9.0 \
+          dotnet build src/Jackett.Common/Jackett.Common.csproj -c Release -f ${{ steps.tfm.outputs.tfm }} \
             /p:Version=${{ steps.basever.outputs.version }} \
             /p:AssemblyVersion=${{ steps.basever.outputs.version }} \
             /p:FileVersion=${{ steps.basever.outputs.version }} \
             /p:InformationalVersion=${{ steps.basever.outputs.version }}
-          cp src/Jackett.Common/bin/Release/net9.0/Jackett.Common.dll ./Jackett.Common.dll
+          cp "src/Jackett.Common/bin/Release/${{ steps.tfm.outputs.tfm }}/Jackett.Common.dll" ./Jackett.Common.dll
           echo ">> Jackett.Common.dll generado (versión ${{ steps.basever.outputs.version }}):"
           ls -la ./Jackett.Common.dll
 
