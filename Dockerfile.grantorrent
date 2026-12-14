@@ -6,16 +6,17 @@
 #   - PARTIR de la imagen oficial (lscr.io/linuxserver/jackett:latest) para
 #     heredar toda su base: OS, entrypoint /init (s6), manejo de config,
 #     permisos PUID/PGID, carpeta Definitions/, etc.
-#   - REEMPLAZAR solo Jackett.Common.dll (el único binario que contiene el
-#     indexador Grantorrent). El resto de la imagen queda intacta.
-#
-# El Jackett.Common.dll que se copia aquí es el que genera el workflow
-# .github/workflows/build-jackett-grantorrent.yml a partir del branch
-# grantorrent-indexer (upstream + indexador Grantorrent).
+#   - REEMPLAZAR los DLL que contiene el build del branch (Jackett.Common.dll
+#     + sus dependencias compiladas) en /app/Jackett/. El resto de la imagen
+#     queda intacta. Se copian todos los DLL y no solo Jackett.Common.dll
+#     porque, si upstream sube una dependencia (p. ej. FlareSolverrSharp
+#     5.0.3 -> 5.0.4), el DLL nuevo referencia la versión nueva del assembly
+#     y .NET la exige al cargarlo (no hay binding redirects): sin traérsela,
+#     el arranque peta con FileNotFoundException (incidencia 2026-12-14).
 #
 # El contexto de build debe contener SOLO:
 #   - Dockerfile.grantorrent
-#   - Jackett.Common.dll
+#   - *.dll (Jackett.Common.dll y sus dependencias del build)
 # (el workflow monta un contexto mínimo para que el build sea rápido).
 # La imagen base se pasa por digest (--build-arg BASE_IMAGE=...@sha256:...)
 # para que el build sea reproducible y coincida con la versión registrada.
@@ -23,6 +24,7 @@
 ARG BASE_IMAGE=lscr.io/linuxserver/jackett:latest
 FROM ${BASE_IMAGE}
 
-# Reemplazar el DLL que contiene los indexadores por el que incluye Grantorrent.
-# La ruta /app/Jackett/ es donde la imagen oficial instala Jackett.
-COPY Jackett.Common.dll /app/Jackett/Jackett.Common.dll
+# Reemplazar los DLL que contienen los indexadores (y sus dependencias
+# compiladas) por los del branch. La ruta /app/Jackett/ es donde la imagen
+# oficial instala Jackett.
+COPY *.dll /app/Jackett/

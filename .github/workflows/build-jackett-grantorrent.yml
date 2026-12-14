@@ -9,8 +9,11 @@
 #     * hash de nuestros ficheros (indexador, Dockerfile, workflow),
 #   y SOLO construye si algo cambió (o si se fuerza manualmente).
 # - Job "build": mergea upstream/master en el árbol de trabajo, compila
-#   Jackett.Common.dll con la versión exacta de la imagen base y publica
-#   ghcr.io/blackpavilion/jackett-grantorrent:latest + :<commit>.
+#   Jackett.Common.dll (y sus dependencias) con la versión exacta de la imagen
+#   base y publica ghcr.io/blackpavilion/jackett-grantorrent:latest + :<commit>.
+#   Se reemplazan en la imagen TODOS los DLL del build (Jackett.Common.dll +
+#   dependencias): si upstream sube una dependencia, el DLL nuevo referencia la
+#   versión nueva del assembly y hay que traérsela (ver incidencia 2026-12-14).
 #   El merge se publica en el branch, salvo los ficheros de .github/workflows
 #   (GITHUB_TOKEN no puede crearlos/modificarlos); si el push falla, el build
 #   continúa igualmente. Los conflictos de merge en .github/workflows se
@@ -306,9 +309,17 @@ jobs:
             /p:AssemblyVersion=${{ steps.basever.outputs.version }} \
             /p:FileVersion=${{ steps.basever.outputs.version }} \
             /p:InformationalVersion=${{ steps.basever.outputs.version }}
-          cp "src/Jackett.Common/bin/Release/${{ steps.tfm.outputs.tfm }}/Jackett.Common.dll" ./Jackett.Common.dll
-          echo ">> Jackett.Common.dll generado (versión ${{ steps.basever.outputs.version }}):"
-          ls -la ./Jackett.Common.dll
+          # Se copian TODOS los DLL del build, no solo Jackett.Common.dll:
+          # cuando upstream sube una dependencia (p. ej. FlareSolverrSharp
+          # 5.0.3 -> 5.0.4, commit 3a8702de3), el nuevo Jackett.Common.dll
+          # referencia la versión nueva del assembly y .NET la exige (no hay
+          # binding redirects como en .NET Framework). Si la imagen base trae
+          # una versión más antigua, el arranque peta con FileNotFoundException
+          # (incidencia 2026-12-14: bootloop por FlareSolverrSharp 5.0.4.0).
+          BIN="src/Jackett.Common/bin/Release/${{ steps.tfm.outputs.tfm }}"
+          cp "$BIN"/*.dll ./
+          echo ">> DLL generados (Jackett.Common versión ${{ steps.basever.outputs.version }}):"
+          ls -la ./*.dll
 
       - name: Login to GHCR
         run: |
@@ -320,7 +331,7 @@ jobs:
           set -euo pipefail
           BUILD_CTX=$(mktemp -d)
           cp Dockerfile.grantorrent "$BUILD_CTX/Dockerfile"
-          cp Jackett.Common.dll "$BUILD_CTX/Jackett.Common.dll"
+          cp ./*.dll "$BUILD_CTX"/
 
           COMMIT=$(git rev-parse --short HEAD)
           OWNER="${{ github.repository_owner }}"
