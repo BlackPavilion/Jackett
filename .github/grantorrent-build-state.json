@@ -1,5 +1,5 @@
 {
-  "upstream_commit": "61ef6036e3f2fa3472377624d280ededaa98c073",
+  "upstream_commit": "96aa60c4d54a03833cff0d90fcfc5806fadd2dbc",
   "base_image_digest": "sha256:bc0399efa869f46f977a22215bc4da8d2ff941704f83da3e954dbd01aa4700fe",
   "source_hash": "b7cd19f8016d3c62adba82e72689bab652a6bae7"
 }
